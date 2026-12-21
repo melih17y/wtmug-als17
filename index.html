@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Ses İzi</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Mikrofon açıkken HER ZAMAN görünür, gizlenemez gösterge -->
+  <div id="micBanner" role="status" aria-live="assertive" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <strong id="micBannerText">MİKROFON AKTİF</strong>
+  </div>
+
+  <header>
+    <h1>Ses İzi</h1>
+    <p id="status" aria-live="polite">Hazır</p>
+  </header>
+
+  <section id="consentBox" class="consent">
+    <label>
+      <input type="checkbox" id="consentCheck">
+      <span>Sesi tanıtılan/kaydedilen kişinin <b>bilgilendirildiğini ve açık rızasının alındığını</b> onaylıyorum.
+        Rızası olmayan kimsenin sesi tanıtılmaz, kaydedilmez veya yazıya dökülmez. Ses verisi KVKK kapsamında biyometrik veridir.</span>
+    </label>
+  </section>
+
+  <nav class="steps" aria-label="Adımlar">
+    <button data-step="enroll" class="active" type="button">1. Tanıt</button>
+    <button data-step="capture" type="button">2. Yakala</button>
+    <button data-step="listen" type="button">3. Dinle</button>
+  </nav>
+
+  <main>
+    <!-- 1. TANIT -->
+    <section id="enroll" class="panel active" aria-labelledby="h-enroll">
+      <h2 id="h-enroll">Kişiyi Tanıt</h2>
+      <p>Hedef kişinin sesi öğrenilir. Nötr, kişisel bilgi içermeyen cümlelerle konuşulması önerilir
+        (örn. “Bugün hava oldukça güzel.”).</p>
+      <div class="stack">
+        <button id="btnAuto" type="button" class="big">Otomatik Ses Tanıma</button>
+        <button id="btnManual" type="button" class="big alt">Manuel Ses Tanıma</button>
+      </div>
+
+      <h3>Kayıtlı Kişiler</h3>
+      <div id="peopleList" class="people"><p class="empty">Henüz kişi yok.</p></div>
+    </section>
+
+    <!-- 2. YAKALA -->
+    <section id="capture" class="panel" aria-labelledby="h-capture">
+      <h2 id="h-capture">Sessizce Yakala</h2>
+      <p>Hedef kişi sessizce dinlenir; eşleşme bulununca kayıt otomatik başlar. Başlangıçta 1 saniyelik
+        ortam ölçümü yapılır — bu sırada sessiz kalın. Hoparlöre hiçbir ses verilmez.</p>
+
+      <div class="field-row">
+        <label for="targetSelect">Hedef kişi</label>
+        <select id="targetSelect"></select>
+      </div>
+      <div class="field-row">
+        <label for="sensSelect">Hassasiyet</label>
+        <select id="sensSelect">
+          <option value="normal">Normal</option>
+          <option value="far">Uzak Mesafe</option>
+        </select>
+      </div>
+
+      <div id="catchIndicator" class="catch off" role="status" aria-live="polite">YAKALANMIYOR</div>
+      <div class="meters">
+        <div><span>Seviye</span><b id="dbText">— dB</b></div>
+        <div><span>Eşleşme</span><b id="matchText">%0</b></div>
+        <div><span>Süre</span><b id="sessionTime">00:00</b></div>
+      </div>
+      <div id="captureLevel" aria-hidden="true"><i></i></div>
+      <div id="matchBar" aria-hidden="true"><i></i><u id="matchThrMark"></u></div>
+      <p id="captureHint" aria-live="polite">Mikrofon kapalı.</p>
+
+      <div class="row">
+        <button id="btnStartCapture" type="button">Dinlemeyi Başlat</button>
+        <button id="btnStopCapture" type="button" disabled>Durdur</button>
+      </div>
+    </section>
+
+    <!-- 3. DİNLE -->
+    <section id="listen" class="panel" aria-labelledby="h-listen">
+      <h2 id="h-listen">Kayıtlar</h2>
+      <div id="chips" class="chips" role="tablist" aria-label="Kişi filtresi"></div>
+
+      <details class="settings" id="trSettings">
+        <summary>Yazıya dökme ayarları</summary>
+        <div class="field-row">
+          <label for="langSelect">Konuşma dili</label>
+          <select id="langSelect"></select>
+        </div>
+        <div class="field-row">
+          <label for="engineSelect">Motor</label>
+          <select id="engineSelect">
+            <option value="local">Cihaz içi (Whisper, çevrimdışı)</option>
+            <option value="cloud">Bulut AI (kendi API anahtarın)</option>
+          </select>
+        </div>
+        <div class="field-row" data-for="local">
+          <label for="modelSelect">Whisper modeli</label>
+          <select id="modelSelect">
+            <option value="Xenova/whisper-base">whisper-base (varsayılan, daha doğru)</option>
+            <option value="Xenova/whisper-tiny">whisper-tiny (hafif cihazlar)</option>
+          </select>
+        </div>
+        <div class="field-row" data-for="cloud" hidden>
+          <label for="providerSelect">Sağlayıcı</label>
+          <select id="providerSelect">
+            <option value="openai">OpenAI (whisper-1)</option>
+            <option value="groq">Groq (whisper-large-v3-turbo)</option>
+          </select>
+        </div>
+        <div class="field-row" data-for="cloud" hidden>
+          <label for="apiKey">API anahtarı</label>
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-… (yalnızca bu oturumda tutulur)">
+        </div>
+        <p class="note" data-for="cloud" hidden>Bulut seçeneğinde ses verisi cihaz dışındaki bir sunucuya gönderilir; konuşmacının ayrıca açık rızası gerekir. Özel/hassas görüşmeleri göndermeyin.</p>
+      </details>
+
+      <div class="row">
+        <button id="btnUpload" type="button" class="alt">Ses Yükle</button>
+        <button id="btnTranscribeAll" type="button">Tümünü Yazıya Dök</button>
+        <input id="fileInput" type="file" accept="audio/*" hidden>
+      </div>
+
+      <div id="recordings"></div>
+
+      <div class="row" style="margin-top:20px">
+        <button id="btnClearAll" type="button" class="danger">Tüm Verileri Sil</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Otomatik tanıma ekranı -->
+  <div id="autoScreen" class="screen" hidden role="dialog" aria-modal="true" aria-labelledby="autoTitle">
+    <div class="screen-inner">
+      <h2 id="autoTitle">Otomatik Ses Tanıma</h2>
+      <p id="autoHint">Ortam ölçülüyor… 1 sn sessiz kalın.</p>
+      <div class="progress"><i id="autoProg"></i></div>
+      <p class="pct" id="autoPct">%0</p>
+      <div class="level"><i id="autoLevel"></i></div>
+      <p class="small" id="autoLevelText">Ses: %0</p>
+      <div class="row">
+        <button id="autoReset" type="button" class="alt">Sıfırla</button>
+        <button id="autoCancel" type="button" class="danger">İptal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manuel tanıma ekranı -->
+  <div id="manualScreen" class="screen" hidden role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+    <div class="screen-inner">
+      <h2 id="manualTitle">Manuel Ses Tanıma</h2>
+      <p id="manualHint">Hedef kişi konuştukça “Yakala”ya basılı tutun, sustuğunda parmağınızı çekin.</p>
+      <div class="progress"><i id="manualProg"></i></div>
+      <p class="pct" id="manualPct">%0</p>
+      <button id="btnHold" type="button" class="hold" aria-label="Yakala (basılı tut)">Yakala</button>
+      <div class="level"><i id="manualLevel"></i></div>
+      <div class="row">
+        <button id="manualReset" type="button" class="alt">Sıfırla</button>
+        <button id="manualCancel" type="button" class="danger">İptal / Geri</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="confirmDialog">
+    <form method="dialog">
+      <h3 id="confirmTitle"></h3>
+      <p id="confirmText"></p>
+      <label class="check" id="confirmCheckWrap"><input type="checkbox" id="confirmCheck"><span id="confirmCheckLabel"></span></label>
+      <div class="row">
+        <button value="cancel" id="confirmNo" type="submit" class="alt">Vazgeç</button>
+        <button value="ok" id="confirmYes" type="submit">Onayla</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
